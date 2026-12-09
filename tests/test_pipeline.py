@@ -137,3 +137,14 @@ def test_wait_then_fail_when_not_completed(raw, cfg, tmp_path, monkeypatch):
     gh.write_text("")
     assert cli.main(base + ["--scheduled"]) == 1
     assert "action=fail" in gh.read_text()
+
+
+def test_find_onnxruntime(tmp_path):
+    from fsn.tts import find_onnxruntime
+
+    lib = tmp_path / "onnxruntime" / "lib"
+    lib.mkdir(parents=True)
+    for v in ["1.17.3", "1.9.0"]:
+        (lib / f"libvoicevox_onnxruntime.so.{v}").write_bytes(b"")
+    (lib / "libvoicevox_onnxruntime.so").write_bytes(b"")
+    assert find_onnxruntime(tmp_path).name == "libvoicevox_onnxruntime.so.1.17.3"

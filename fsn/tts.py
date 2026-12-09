@@ -55,12 +55,23 @@ class Reader:
         return AudioQuery.from_accent_phrases(self.oj.analyze(text)).kana
 
 
+def find_onnxruntime(vv_dir: Path) -> Path:
+    """ダウンローダーが置いたONNX Runtime（版はダウンローダー次第）を探す。"""
+    lib = vv_dir / "onnxruntime" / "lib"
+    found = sorted(
+        lib.glob("libvoicevox_onnxruntime.so.*"),
+        key=lambda p: [int(x) for x in p.name.split(".so.")[1].split(".") if x.isdigit()],
+    )
+    if not found:
+        raise FileNotFoundError(f"ONNX Runtime がありません: {lib}（VOICEVOXの準備を確認）")
+    return found[-1].resolve()
+
+
 class VoicevoxEngine:
     def __init__(self, voice: dict, entries: list[DictEntry], vv_dir: Path = DEFAULT_VV_DIR):
         from voicevox_core.blocking import Onnxruntime, Synthesizer, VoiceModelFile
 
-        ort_path = vv_dir / "onnxruntime" / "lib" / Onnxruntime.LIB_RECOMMENDED_VERSIONED_FILENAME
-        ort = Onnxruntime.load_once(filename=str(ort_path))
+        ort = Onnxruntime.load_once(filename=str(find_onnxruntime(vv_dir)))
         self.syn = Synthesizer(ort, _open_jtalk(vv_dir, entries), cpu_num_threads=max(os.cpu_count() or 2, 2))
         self.voice = voice
         vvm = vv_dir / "models" / "vvms" / voice["vvm"]
