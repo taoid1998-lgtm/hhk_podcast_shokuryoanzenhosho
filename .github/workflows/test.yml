@@ -1,0 +1,33 @@
+name: テスト
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "data/ledger.json"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: |
+          pip install -r requirements.txt pytest
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: python -m pytest -q
+
+      - name: 読み検査（Open JTalk辞書のみ・音声モデル不要）
+        run: |
+          pip install "https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-0.17.1-cp310-abi3-manylinux_2_34_x86_64.whl"
+          mkdir -p voicevox/dict
+          curl -sSfL https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz | tar xz -C voicevox/dict
+          python -m fsn reading --date 2026-11-13 --fixture tests/fixtures/2026-11-13.json --out out
+          cat out/reading.md >> "$GITHUB_STEP_SUMMARY"

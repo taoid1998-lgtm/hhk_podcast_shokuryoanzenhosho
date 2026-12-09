@@ -1,0 +1,9 @@
+surface,pronunciation,accent_type,word_type,priority,memo
+採卵鶏,サイランケイ,3,COMMON_NOUN,8,既定では「サイランニワトリ」と読む
+埋却,マイキャク,0,COMMON_NOUN,8,既定では「ウメ…」と崩れる
+今シーズン,コンシーズン,3,COMMON_NOUN,7,「イマシーズン」になる文脈がある
+熊本県南,クマモトケンナン,5,PROPER_NOUN,8,既定では「クマモトケン・ミナミ」
+厚岸町,アッケシチョウ,4,PROPER_NOUN,8,既定では「アッケシマチ」
+本八幡,モトヤワタ,0,PROPER_NOUN,8,駅名。「ホンヤワタ」を防ぐ
+POPOLO,ポポロ,1,PROPER_NOUN,8,既定では「ピーオーピーオーエルオー」
+八代市,ヤツシロシ,4,PROPER_NOUN,9,熊本県。既定では「ヤシロシ」（優先度8では効かない）

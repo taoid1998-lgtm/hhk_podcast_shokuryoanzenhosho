@@ -1,0 +1,61 @@
+name: 声のサンプル生成
+
+# 候補の声（config.yaml の voice_candidates）で、冒頭＋ニュース1本を読み上げる。
+# 既定では保存済みの11月13日分の原稿を使うので、Notionの設定がなくても動く。
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 対象日 YYYY-MM-DD
+        default: "2026-11-13"
+      only:
+        description: 話者を絞る（カンマ区切り。空なら全員）
+        required: false
+      use_notion:
+        description: Notionから原稿を取る（オフなら tests/fixtures/対象日.json）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  samples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 準備
+        id: prep
+        run: |
+          pip install -r requirements.txt
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          echo "vvms=$(python -m fsn vvms)" >> "$GITHUB_OUTPUT"
+
+      - name: VOICEVOX の準備
+        uses: ./.github/actions/setup-voicevox
+        with:
+          vvms: ${{ steps.prep.outputs.vvms }}
+          terms-accepted: ${{ vars.VOICEVOX_TERMS_ACCEPTED }}
+
+      - name: サンプル生成
+        run: |
+          args="--date ${{ inputs.date }} --out out"
+          if [ "${{ inputs.use_notion }}" != "true" ]; then args="$args --fixture tests/fixtures/${{ inputs.date }}.json"; fi
+          if [ -n "${{ inputs.only }}" ]; then args="$args --only ${{ inputs.only }}"; fi
+          python -m fsn samples $args
+          python -m fsn reading $args
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-samples-${{ inputs.date }}
+          path: out/
+          retention-days: 30

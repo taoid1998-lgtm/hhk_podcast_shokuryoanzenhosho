@@ -1,0 +1,117 @@
+name: 毎朝の音声配信
+
+# 日本時間 6:47・8:47・11:47 に前日分を確認する（cron は UTC）。
+# 公開するのはリポジトリ変数 PUBLISH_ENABLED が true のときだけ。それ以外は試作MP3をArtifactsに残す。
+on:
+  schedule:
+    - cron: "47 21,23 * * *"
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 対象日 YYYY-MM-DD（空なら日本時間の前日）
+        required: false
+      publish:
+        description: 公開する（PUBLISH_ENABLED=true のときだけ有効）
+        type: boolean
+        default: false
+      fixture:
+        description: Notionの代わりに保存済みの原稿（tests/fixtures/対象日.json）を使う
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-episode
+  cancel-in-progress: false
+
+jobs:
+  episode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+    env:
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      TZ: Asia/Tokyo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 準備
+        id: prep
+        run: |
+          pip install -r requirements.txt
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          args="--out out"
+          if [ -n "${{ inputs.date }}" ]; then args="$args --date ${{ inputs.date }}"; fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then args="$args --scheduled"; fi
+          if [ "${{ inputs.fixture }}" = "true" ]; then
+            d="${{ inputs.date }}"; args="$args --fixture tests/fixtures/${d:-2026-11-13}.json"
+          fi
+          if [ "${{ vars.PUBLISH_ENABLED }}" = "true" ] && { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.publish }}" = "true" ]; }; then
+            args="$args --publish"
+          fi
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+          echo "vvms=$(python -m fsn vvms --voice-only)" >> "$GITHUB_OUTPUT"
+
+      - name: 原稿の確認
+        id: plan
+        run: python -m fsn episode ${{ steps.prep.outputs.args }} --plan
+
+      - name: VOICEVOX の準備
+        if: steps.plan.outputs.action == 'build'
+        uses: ./.github/actions/setup-voicevox
+        with:
+          vvms: ${{ steps.prep.outputs.vvms }}
+          terms-accepted: ${{ vars.VOICEVOX_TERMS_ACCEPTED }}
+
+      - name: 音声の制作と検品
+        id: ep
+        if: steps.plan.outputs.action == 'build'
+        run: python -m fsn episode ${{ steps.prep.outputs.args }}
+
+      - name: 試作・検品結果を保存
+        if: always() && hashFiles('out/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: episode-${{ steps.plan.outputs.date }}-${{ github.run_id }}
+          path: out/
+          retention-days: 30
+
+      - name: GitHub Pages 用に公開ファイルをまとめる
+        if: steps.ep.outputs.action == 'publish'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: GitHub Pages に公開
+        if: steps.ep.outputs.action == 'publish'
+        uses: actions/deploy-pages@v4
+
+      - name: 公開ファイルと台帳を記録
+        if: steps.ep.outputs.action == 'publish'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs data/ledger.json
+          git commit -m "公開：${{ steps.ep.outputs.date }} 分"
+          for i in 1 2 3 4; do git pull --rebase -q && git push && break; sleep $((i * 5)); done
+
+      - name: 公開確認と Notion への書き戻し
+        if: steps.ep.outputs.action == 'publish' || steps.plan.outputs.action == 'resume'
+        run: |
+          python -m fsn writeback --date ${{ steps.plan.outputs.date }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ledger.json
+          git commit -m "Notionに配信URLを記録：${{ steps.plan.outputs.date }} 分" || exit 0
+          for i in 1 2 3 4; do git pull --rebase -q && git push && break; sleep $((i * 5)); done

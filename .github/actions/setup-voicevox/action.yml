@@ -1,0 +1,64 @@
+name: Setup VOICEVOX CORE
+description: >-
+  VOICEVOX CORE（Python）、ONNX Runtime、Open JTalk辞書、必要な音声モデル（VVM）を準備する。
+  音声モデルとONNX Runtimeの利用規約への同意が前提（リポジトリ変数 VOICEVOX_TERMS_ACCEPTED=true）。
+
+inputs:
+  version:
+    description: VOICEVOX CORE のバージョン
+    default: "0.17.1"
+  vvms:
+    description: 必要なVVMファイル（空白区切り。例 "4.vvm 15.vvm"）
+    required: true
+  terms-accepted:
+    description: 利用規約に同意済みか（"true" のときだけ実行）
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: 利用規約への同意を確認
+      shell: bash
+      run: |
+        if [ "${{ inputs.terms-accepted }}" != "true" ]; then
+          echo "::error title=VOICEVOX::音声モデルとONNX Runtimeの利用規約に同意したうえで、リポジトリ変数 VOICEVOX_TERMS_ACCEPTED を true にしてください。"
+          exit 1
+        fi
+
+    - name: VOICEVOX CORE（Python）をインストール
+      shell: bash
+      run: |
+        whl="voicevox_core-${{ inputs.version }}-cp310-abi3-manylinux_2_34_x86_64.whl"
+        curl -sSfL -o "$RUNNER_TEMP/$whl" \
+          "https://github.com/VOICEVOX/voicevox_core/releases/download/${{ inputs.version }}/$whl"
+        pip install "$RUNNER_TEMP/$whl"
+
+    - name: キャッシュ（ONNX Runtime・辞書・音声モデル）
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: voicevox
+        key: voicevox-${{ inputs.version }}-${{ runner.os }}-${{ hashFiles('config.yaml') }}-${{ inputs.vvms }}
+
+    - name: ダウンロード（利用規約に同意して取得）
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        curl -sSfL -o "$RUNNER_TEMP/download" \
+          "https://github.com/VOICEVOX/voicevox_core/releases/download/${{ inputs.version }}/download-linux-x64"
+        chmod +x "$RUNNER_TEMP/download"
+        # VOICEVOX公式CIと同じく、同意の入力は echo y で渡す（yes は使わない）
+        echo y | "$RUNNER_TEMP/download" -o voicevox --only onnxruntime dict
+        for v in ${{ inputs.vvms }}; do
+          echo y | "$RUNNER_TEMP/download" -o voicevox --only models --models-pattern "$v"
+        done
+        ls -R voicevox | head -50
+
+    - name: 確認
+      shell: bash
+      run: |
+        python -c "from voicevox_core.blocking import Onnxruntime; print(Onnxruntime.LIB_RECOMMENDED_VERSIONED_FILENAME)"
+        ls voicevox/onnxruntime/lib voicevox/dict voicevox/models/vvms

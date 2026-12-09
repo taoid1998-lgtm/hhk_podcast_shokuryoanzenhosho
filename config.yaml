@@ -1,0 +1,94 @@
+# 食料安全保障ニュース｜音声配信の設定
+# コードを変えずに、声・速さ・間・番組情報をここで調整する。
+
+notion:
+  database_id: 4161f1ea242f8091ae5ec6671356ac97
+  api_version: "2022-06-28"
+  completed_status: completed
+
+# 番組情報（M5：仮置き。正式決定はたおさん）
+show:
+  title: 食料安全保障ニュース
+  author: ほぞんしょく編集工房。
+  description: >-
+    保存・備蓄・加工の視点から、食料安全保障にかかわる前日のニュースを毎朝短くお伝えします。
+    出典とリンクは各回の概要欄に掲載しています。
+  language: ja
+  category: News
+  explicit: false
+  owner_name: ほぞんしょく編集工房。
+  owner_email: ""          # Apple Podcasts・Spotify の所有確認に使う連絡先。決まったら入れる
+  base_url: https://taoid1998-lgtm.github.io/hhk_podcast_shokuryoanzenhosho
+  cover: assets/cover.png  # 仮のカバー画像（3000×3000）
+  episode_title: "{month}月{day}日分｜食料安全保障ニュース"
+
+# 声（M1：試聴後に決める。今は仮）
+voice:
+  character: 青山龍星
+  style: ノーマル
+  vvm: 15.vvm
+  speed: 1.0
+  pitch: 0.0
+  intonation: 1.0
+  volume: 1.0
+
+# 声のサンプル生成の候補（話者名・スタイル・VVMファイル）
+voice_candidates:
+  - {character: 青山龍星, style: ノーマル, vvm: 15.vvm}
+  - {character: 玄野武宏, style: ノーマル, vvm: 4.vvm}
+  - {character: 剣崎雌雄, style: ノーマル, vvm: 4.vvm}
+  - {character: 雀松朱司, style: ノーマル, vvm: 12.vvm}
+  - {character: No.7, style: アナウンス, vvm: 6.vvm, note: 商用利用は事前確認が必要}
+  - {character: 春日部つむぎ, style: ノーマル, vvm: 0.vvm}
+  - {character: 冥鳴ひまり, style: ノーマル, vvm: 1.vvm}
+  - {character: WhiteCUL, style: ノーマル, vvm: 8.vvm}
+  - {character: 九州そら, style: ノーマル, vvm: 2.vvm}
+  - {character: 小夜/SAYO, style: ノーマル, vvm: 15.vvm}
+
+# 間（秒）
+pauses:
+  lead_in: 0.5
+  sentence: 0.35
+  paragraph: 0.7
+  after_heading: 0.8
+  between_news: 1.6
+  before_today: 2.0
+  before_closing: 1.6
+  tail: 1.5
+
+# 音声仕上げ
+audio:
+  sample_rate: 24000
+  loudness_lufs: -16
+  true_peak: -1.5
+  bitrate: 64k
+  min_minutes: 4
+  max_minutes: 15
+  max_silence_seconds: 3.0
+  silence_threshold_db: -50
+
+# 原稿の読み上げ時だけ使う置き換え（正本の原稿は変えない）
+tts_replacements:
+  "＆": "アンド"
+  "&": "アンド"
+
+script:
+  today_heading: 今日の一件
+  closing_markers:
+    - 詳しい出典とリンクは
+    - 以上、
+  # 音声に残ってはいけない文字列（見つかったら停止）
+  forbidden_in_speech:
+    - "http"
+    - "www."
+    - "["
+    - "]"
+    - "*"
+    - "#"
+    - "|"
+    - "<"
+    - ">"
+
+schedule:
+  timezone: Asia/Tokyo
+  final_attempt_hour: 11   # この時刻以降の実行で原稿が未完成なら失敗にする
