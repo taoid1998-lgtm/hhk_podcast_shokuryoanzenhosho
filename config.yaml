@@ -22,11 +22,11 @@ show:
   cover: assets/cover.png  # 仮のカバー画像（3000×3000）
   episode_title: "{month}月{day}日分｜食料安全保障ニュース"
 
-# 声（M1：試聴後に決める。今は仮）
+# 声（M1：12/9 たおさんが試聴して決定）
 voice:
-  character: 青山龍星
+  character: 九州そら
   style: ノーマル
-  vvm: 15.vvm
+  vvm: 2.vvm
   speed: 1.0
   pitch: 0.0
   intonation: 1.0
