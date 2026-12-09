@@ -85,10 +85,12 @@ class VoicevoxEngine:
     def _find_style(metas, character: str, style: str) -> int:
         for c in metas:
             if c.name == character:
-                for s in c.styles:
-                    if s.name.strip() == style and s.type == "talk":
+                singing = {"sing", "singing_teacher", "frame_decode"}
+                talk = [s for s in c.styles if str(getattr(s, "type", "talk")).lower() not in singing]
+                for s in talk:
+                    if s.name.strip() == style:
                         return s.id
-                names = [s.name for s in c.styles if s.type == "talk"]
+                names = [(s.name, str(getattr(s, "type", ""))) for s in c.styles]
                 raise ValueError(f"{character} にスタイル「{style}」がありません（{names}）")
         raise ValueError(f"音声モデルに {character} がいません（{[c.name for c in metas]}）")
 
