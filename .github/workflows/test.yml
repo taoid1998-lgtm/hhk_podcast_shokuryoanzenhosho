@@ -19,9 +19,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - uses: ./.github/actions/setup-ffmpeg
       - run: |
           pip install -r requirements.txt pytest
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: python -m pytest -q
 
       - name: 読み検査（Open JTalk辞書のみ・音声モデル不要）
